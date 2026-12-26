@@ -1,0 +1,30 @@
+name: Offline conformance
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    strategy:
+      matrix:
+        python: ["3.11", "3.13"]
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Unit tests, seeded checks and CLI round trips
+        run: python -B -S -m unittest discover -v
+      - name: Replay and compare
+        run: |
+          python -B -S -m stateful_agent_lab score cases/stock.json oracles/stock.json examples/stock-retry.jsonl --require-success
+          python -B -S -m stateful_agent_lab compare
+          python -B -S -m stateful_agent_lab sweep
