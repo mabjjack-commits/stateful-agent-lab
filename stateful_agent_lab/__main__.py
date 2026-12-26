@@ -52,36 +52,83 @@ def display(report, as_json):
         print("Expected:", canonical(report["expected_state"]))
 
 
+class CommandParser(argparse.ArgumentParser):
+    """Reject repeated options before argparse can overwrite a previous value."""
+
+    def __init__(self, *args, **kwargs):
+        self._single_use = {}
+        super().__init__(*args, allow_abbrev=False, **kwargs)
+
+    def add_argument(self, *names, **kwargs):
+        action = super().add_argument(*names, **kwargs)
+        if kwargs.get("action") != "append":
+            for name in action.option_strings:
+                self._single_use[name] = action.dest
+        return action
+
+    def parse_known_args(self, args=None, namespace=None):
+        # argparse invokes this on the selected subparser as well. Only inspect
+        # option names. Values after '=' and filenames after '--' are data.
+        tokens = list(sys.argv[1:] if args is None else args)
+        seen = set()
+        for token in tokens:
+            if token == "--":
+                break
+            # The sole short switch is -h. Do not let argparse expand -hh
+            # and exit successfully on the first help action.
+            if token.startswith("-hh"):
+                self.error("-h may only be specified once")
+            name = token.partition("=")[0]
+            dest = self._single_use.get(name)
+            if dest is None:
+                continue
+            if dest in seen:
+                self.error(f"{name} may only be specified once")
+            seen.add(dest)
+        return super().parse_known_args(tokens, namespace)
+
+
 def parser():
-    cli = argparse.ArgumentParser(prog="python3 -m stateful_agent_lab", allow_abbrev=False)
+    cli = CommandParser(prog="python3 -m stateful_agent_lab")
     sub = cli.add_subparsers(dest="command", required=True)
     for command, description in (
         ("fingerprint", "validate a scenario and print its SHA-256"),
         ("play", "run a scripted policy without loading labels"),
         ("reduce", "shrink a failing trace into a new output directory"),
+        ("verify-reduction", "check a reduction bundle without writing any files"),
         ("score", "replay a JSON or .jsonl trace against an oracle"),
         ("sweep", "enumerate bounded tool outage and fault schedules"),
         ("compare", "run all bundled scenarios and policies"),
     ):
-        child = sub.add_parser(command, help=description, allow_abbrev=False)
+        child = sub.add_parser(command, help=description)
         if command not in ("compare", "sweep"):
             child.add_argument("scenario")
         if command == "play":
             child.add_argument("--policy", choices=POLICIES, default="careful")
             child.add_argument("--jsonl", action="store_true")
-        if command in ("score", "reduce"):
+        if command in ("score", "reduce", "verify-reduction"):
             child.add_argument("oracle")
-            child.add_argument("trace")
+            if command == "verify-reduction":
+                child.add_argument("trace", metavar="original", help="original failing trace file")
+            else:
+                child.add_argument("trace")
         if command == "reduce":
             child.add_argument("--output", required=True, help="new directory for trace and report")
             child.add_argument("--rule", help="keep one original violation, allow other changes")
             child.add_argument("--at", help="require this original call ID with --rule")
             child.add_argument("--budget", type=int,
                                help="1..2048 evaluations including baseline (default 256)")
+        if command == "verify-reduction":
+            child.add_argument("candidate", help="reduced trace file")
+            child.add_argument("report", help="reduction report JSON file")
+            child.add_argument("--rule", help="expected rule, default is the full signature")
+            child.add_argument("--at", help="expected original call ID with --rule")
+            child.add_argument("--budget", type=int,
+                               help="verification replay limit including audit (2..2082)")
         if command == "score":
             child.add_argument("--require-success", action="store_true",
                                help="exit 1 on a valid but unsuccessful episode")
-        if command in ("score", "compare", "sweep", "reduce"):
+        if command in ("score", "compare", "sweep", "reduce", "verify-reduction"):
             child.add_argument("--json", action="store_true")
     return cli
 
@@ -115,6 +162,31 @@ def run_reduction(args, case, oracle, trace):
     return 0
 
 
+def run_verification(args, case, oracle, trace):
+    from .verification import EXIT, MAX_CHECKS, verify_reduction
+    candidate = read(args.candidate, lines=Path(args.candidate).suffix.lower() == ".jsonl")
+    report = read(args.report)
+    budget = MAX_CHECKS if args.budget is None else args.budget
+    result = verify_reduction(case, oracle, trace, candidate, report,
+                              rule=args.rule, at=args.at, budget=budget)
+    if args.json:
+        print(json.dumps(result, indent=2, sort_keys=True))
+    else:
+        print(f"{result['status']}  {result['reason']}  "
+              f"Evaluations {result['evaluations']}/{budget}")
+        print(f"Subsequence {result['subsequence']}    Failure preserved {result['failure_preserved']}"
+              f"    Audit verified {result['audit_verified']}")
+        if result["one_minimal"] is True:
+            print("1-minimal for this predicate. Shorter alternatives may exist.")
+        elif result["one_minimal"] is False:
+            print("Removable call:", result["removable_id"])
+        elif result["status"] == "consistent":
+            print("No minimality claim. Reduction status:", result["reduction_status"])
+        else:
+            print("Minimality unverified.")
+    return EXIT[result["status"]]
+
+
 def main():
     args = parser().parse_args()
     try:
@@ -141,6 +213,8 @@ def main():
             oracle = read(args.oracle)
             if args.command == "reduce":
                 return run_reduction(args, case, oracle, trace)
+            if args.command == "verify-reduction":
+                return run_verification(args, case, oracle, trace)
             result = score(case, oracle, trace)
             display(result, args.json)
             if args.require_success and not result["task_success"]:
