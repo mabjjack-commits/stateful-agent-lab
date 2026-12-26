@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "scenario_hash": "1c22d66451295ad4ba170f81034484d89702d9f2154ad0378e29bf46d4e6fbbf",
+  "answer": "reserved cove",
+  "expected": {
+    "copies": {
+      "cove": {"title": "tidal-atlas", "holder": "mira"},
+      "dune": {"title": "tidal-atlas", "holder": null},
+      "jetty": {"title": "stone-paths", "holder": "niko"}
+    },
+    "notices": {"jetty": "niko", "cove": "mira"}
+  }
+}

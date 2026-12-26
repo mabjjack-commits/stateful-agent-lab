@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "scenario_hash": "efb7cd8f369c27d579e2c4ac86802f4f3df21ab7b84ccd4d16422e59d8ac456a",
+  "answer": "scheduled thu-15",
+  "expected": {
+    "events": {"lantern": "thu-15", "mosaic": "wed-10"},
+    "announced": {"lantern": "thu-15", "mosaic": "wed-10"}
+  }
+}
