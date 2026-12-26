@@ -158,7 +158,14 @@ def run_reduction(args, case, oracle, trace):
             "empty": "Empty candidate. No calls to test.",
         }
         print(messages[report["status"]])
-        print("Saved trace.json and report.json in", args.output)
+        # The bundle is already committed. Escape only the display path if the
+        # output stream cannot represent it, leaving the filesystem path intact.
+        path = args.output
+        try:
+            path.encode(sys.stdout.encoding or "utf-8")
+        except UnicodeEncodeError:
+            path = json.dumps(path, ensure_ascii=True)
+        print("Saved trace.json and report.json in", path)
     return 0
 
 
