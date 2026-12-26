@@ -34,6 +34,21 @@ python3 -m stateful_agent_lab score cases/calendar.json oracles/calendar.json "$
 
 `play` emits JSON by default. `score` detects JSON Lines by the `.jsonl` extension. Use `--json` with `score`, `compare` or `sweep` for machine-readable reports. A valid evaluation exits 0 even when the task fails. Add `--require-success` to `score` for exit 1 on failure. Invalid input exits 2.
 
+## Shrink a failing trace
+
+A [nine-call transfer trace](examples/reduction/stock-noisy.jsonl) includes redundant reads and a cached write. Try both searches in a fresh directory.
+
+```sh
+work=$(mktemp -d)
+python3 -m stateful_agent_lab reduce cases/stock.json oracles/stock.json examples/reduction/stock-noisy.jsonl --output "$work/full"
+python3 -m stateful_agent_lab reduce cases/stock.json oracles/stock.json examples/reduction/stock-noisy.jsonl --rule duplicate_effect --at c4 --output "$work/focus"
+python3 -m stateful_agent_lab score cases/stock.json oracles/stock.json "$work/focus/trace.json"
+```
+
+The default search keeps five calls and preserves the final state digest, all four metrics and ordered violation evidence. The focused search keeps just `c2` and `c4`. It isolates the duplicate commit but introduces extra read and retry violations. Use `--rule` only when such changes are acceptable. The optional `--at` pins the original call ID.
+
+Each search writes a replayable `trace.json` and an audit trail in `report.json` to a new directory. Existing paths are refused. Retained observations must still replay exactly. `--budget` bounds all scorer calls including the original (default 256, range 1–2048). A budget cutoff returns the current candidate with no minimality claim. A verified 1-minimal result means every single deletion was rejected. Shorter alternatives may exist. See [reduction semantics and a counterexample](docs/reduction.md).
+
 ## What is measured?
 
 - **Answer** compares a short, deliberately predictable string with the oracle label.

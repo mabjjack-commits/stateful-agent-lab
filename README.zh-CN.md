@@ -34,6 +34,23 @@ python3 -m stateful_agent_lab score cases/calendar.json oracles/calendar.json "$
 
 `play` 默认输出 JSON。`score` 按文件扩展名 `.jsonl` 识别逐行格式。`score`、`compare` 和 `sweep` 均支持 `--json`。合法输入完成评估后返回 0。若需要在任务失败时返回 1，给 `score` 添加 `--require-success`。非法输入返回 2。
 
+## 缩减失败轨迹
+
+[九步库存样例](examples/reduction/stock-noisy.jsonl)中有多余查询和一次命中缓存的写入。以下命令在新目录中分别保留完整结果签名和指定违规事件。
+
+```sh
+work=$(mktemp -d)
+python3 -m stateful_agent_lab reduce cases/stock.json oracles/stock.json examples/reduction/stock-noisy.jsonl --output "$work/full"
+python3 -m stateful_agent_lab reduce cases/stock.json oracles/stock.json examples/reduction/stock-noisy.jsonl --rule duplicate_effect --at c4 --output "$work/focus"
+python3 -m stateful_agent_lab score cases/stock.json oracles/stock.json "$work/focus/trace.json"
+```
+
+默认模式保留五步，最终状态摘要、四项评分和按顺序记录的违规证据均不变。指定 `--rule duplicate_effect --at c4` 后只剩 `c2` 和 `c4` 两步，足以复现重复调拨，但也新增了查询和重试违规。只在允许其他结果改变时使用规则模式。`--at` 可选，用来限定原调用 ID。
+
+`--output` 必须指向尚不存在的目录。缩减器只删除完整步骤，保留的回执必须与重放结果完全一致。目录中的 `trace.json` 可直接交给 `score`，`report.json` 列出原始与缩减摘要以及每次尝试的接受或拒绝原因。添加 `--json` 可将报告同时输出到终端。
+
+`--budget` 限制评分次数，含基线和回放失败的尝试，默认 256，范围 1 至 2048。预算不足时只返回当前候选。仅当最终非空候选的每个单步删除都已试过且被拒绝，才标为 `1-minimal`。它仍可能有更短的替代轨迹。详见[缩减算法、错误码和反例](docs/reduction.md)。
+
 ## 四项指标
 
 - **Answer** 将回答和独立真值文件中的简短文本逐字比较。模板刻意设计得容易猜中。
