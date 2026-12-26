@@ -58,6 +58,7 @@ def parser():
     for command, description in (
         ("fingerprint", "validate a scenario and print its SHA-256"),
         ("play", "run a scripted policy without loading labels"),
+        ("reduce", "shrink a failing trace into a new output directory"),
         ("score", "replay a JSON or .jsonl trace against an oracle"),
         ("sweep", "enumerate bounded tool outage and fault schedules"),
         ("compare", "run all bundled scenarios and policies"),
@@ -68,14 +69,50 @@ def parser():
         if command == "play":
             child.add_argument("--policy", choices=POLICIES, default="careful")
             child.add_argument("--jsonl", action="store_true")
-        if command == "score":
+        if command in ("score", "reduce"):
             child.add_argument("oracle")
             child.add_argument("trace")
+        if command == "reduce":
+            child.add_argument("--output", required=True, help="new directory for trace and report")
+            child.add_argument("--rule", help="keep one original violation, allow other changes")
+            child.add_argument("--at", help="require this original call ID with --rule")
+            child.add_argument("--budget", type=int,
+                               help="1..2048 evaluations including baseline (default 256)")
+        if command == "score":
             child.add_argument("--require-success", action="store_true",
                                help="exit 1 on a valid but unsuccessful episode")
-        if command in ("score", "compare", "sweep"):
+        if command in ("score", "compare", "sweep", "reduce"):
             child.add_argument("--json", action="store_true")
     return cli
+
+
+def run_reduction(args, case, oracle, trace):
+    from .reduction import DEFAULT_BUDGET, reduce_trace, write_bundle
+    budget = DEFAULT_BUDGET if args.budget is None else args.budget
+    reduced, report = reduce_trace(case, oracle, trace, rule=args.rule, at=args.at, budget=budget)
+    write_bundle(args.output, reduced, report)
+    if args.json:
+        print(json.dumps(report, sort_keys=True, indent=2))
+    else:
+        before, after = report["original"], report["reduced"]
+        print(f"Calls {before['calls']} -> {after['calls']}    "
+              f"Evaluations {report['evaluations']}/{budget}    "
+              f"Predicate {args.rule or 'signature'}")
+        print("Kept calls:", ", ".join(after["ids"]) or "(empty)")
+        for label, item in (("Original", before), ("Reduced", after)):
+            signature = item["signature"]
+            rules = [w["rule"] + "@" + (w["id"] or "episode") for w in signature["witnesses"]]
+            print(f"{label} {signature['final_hash'][:12]}  {', '.join(rules)}")
+        if args.rule:
+            print("Rule mode allows changes to other violations and the final state.")
+        messages = {
+            "verified": "1-minimal for this predicate. All single deletions checked.",
+            "budget_exhausted": "Budget exhausted. Current candidate only.",
+            "empty": "Empty candidate. No calls to test.",
+        }
+        print(messages[report["status"]])
+        print("Saved trace.json and report.json in", args.output)
+    return 0
 
 
 def main():
@@ -101,7 +138,10 @@ def main():
         else:
             from .evaluation import score
             trace = read(args.trace, lines=Path(args.trace).suffix.lower() == ".jsonl")
-            result = score(case, read(args.oracle), trace)
+            oracle = read(args.oracle)
+            if args.command == "reduce":
+                return run_reduction(args, case, oracle, trace)
+            result = score(case, oracle, trace)
             display(result, args.json)
             if args.require_success and not result["task_success"]:
                 return 1
