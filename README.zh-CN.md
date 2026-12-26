@@ -14,6 +14,8 @@
 
 ## 快速开始
 
+每个选项在同一条命令中只能出现一次，`--json` 和 `--require-success` 等开关也遵循此规则。请使用完整选项名。`--budget 4` 和 `--budget=4` 可以任选一种。两种写法混用、重复相同值或使用缩写，都会在读取输入或创建输出前返回用法错误（退出码 2）。当前没有可重复累加的选项。
+
 在项目根目录执行以下命令。无需安装依赖、登录账号、配置 API 密钥或使用模型和 GPU。
 
 ```sh
@@ -50,6 +52,20 @@ python3 -m stateful_agent_lab score cases/stock.json oracles/stock.json "$work/f
 `--output` 必须指向尚不存在的目录。缩减器只删除完整步骤，保留的回执必须与重放结果完全一致。目录中的 `trace.json` 可直接交给 `score`，`report.json` 列出原始与缩减摘要以及每次尝试的接受或拒绝原因。添加 `--json` 可将报告同时输出到终端。
 
 `--budget` 限制评分次数，含基线和回放失败的尝试，默认 256，范围 1 至 2048。预算不足时只返回当前候选。仅当最终非空候选的每个单步删除都已试过且被拒绝，才标为 `1-minimal`。它仍可能有更短的替代轨迹。详见[缩减算法、错误码和反例](docs/reduction.md)。
+
+## 核对他人交付的缩减结果
+
+按顺序提供场景、真值、原轨迹、缩减轨迹和报告。下面的只读命令使用[随项目提供的合成交接样例](examples/verification/)，不修改输入或报告。
+
+```sh
+python3 -B -S -m stateful_agent_lab verify-reduction cases/stock.json oracles/stock.json examples/reduction/stock-noisy.jsonl examples/verification/candidate.json examples/verification/report.json
+```
+
+校验器分别重放两条轨迹，检查是否只删除了完整步骤，再核对失败证据和整份尝试记录。默认要求完整签名。若约定只保留特定违规，由接收方明确传入原来的 `--rule` 和可选的 `--at`。报告无法自行放宽条件。若声称 `1-minimal`，校验器会独立尝试逐个删除剩余步骤。即使全部通过，仍可能存在更短的其他子序列。
+
+返回 0 表示交接内容一致，1 表示存在矛盾，2 表示输入错误，3 表示校验预算不足。原缩减任务诚实报告预算耗尽时也可通过一致性核对，此时没有最小性结论。需要已验证的局部最小结果时，查看 `--json` 输出中的 `status` 和 `one_minimal`，应分别为 `consistent` 和 `true`。
+
+把末尾的报告换成 `examples/verification/forged-signature.json` 可复现签名造假。把最后两个文件换成同目录下的 `partial.json` 和 `false-minimal.json` 可发现仍可删除的 `start`。给原命令加 `--budget 4` 可复现校验预算不足。详见[交接案例及边界](docs/verification.md)。校验只证明合成模拟器内的结果一致，无法认证来源，也不能证明外部操作真实发生。
 
 ## 四项指标
 

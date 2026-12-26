@@ -14,6 +14,8 @@ A small offline experiment for multi-step tool use. Replay an explicit trace aga
 
 ## Try it
 
+Use each option at most once per command, including switches such as `--json` and `--require-success`. Use full names. Both `--budget 4` and `--budget=4` are valid individually. Combining them, repeating even the same value, or abbreviating an option causes a usage error (exit 2) before input files are read or output is created. No current option accumulates values.
+
 Run from the project root. No installation, model, account, API key or GPU is needed.
 
 ```sh
@@ -48,6 +50,18 @@ python3 -m stateful_agent_lab score cases/stock.json oracles/stock.json "$work/f
 The default search keeps five calls and preserves the final state digest, all four metrics and ordered violation evidence. The focused search keeps just `c2` and `c4`. It isolates the duplicate commit but introduces extra read and retry violations. Use `--rule` only when such changes are acceptable. The optional `--at` pins the original call ID.
 
 Each search writes a replayable `trace.json` and an audit trail in `report.json` to a new directory. Existing paths are refused. Retained observations must still replay exactly. `--budget` bounds all scorer calls including the original (default 256, range 1–2048). A budget cutoff returns the current candidate with no minimality claim. A verified 1-minimal result means every single deletion was rejected. Shorter alternatives may exist. See [reduction semantics and a counterexample](docs/reduction.md).
+
+## Check someone else's reduction
+
+Supply the scenario, oracle, original trace, candidate and report explicitly. The following read-only check uses a [fixed synthetic handoff](examples/verification/).
+
+```sh
+python3 -B -S -m stateful_agent_lab verify-reduction cases/stock.json oracles/stock.json examples/reduction/stock-noisy.jsonl examples/verification/candidate.json examples/verification/report.json
+```
+
+The verifier replays both traces, checks that only whole calls were deleted, compares the failure and reproduces the audit. It tests every claimed single-deletion minimum independently. To check a focused bundle, repeat the intended `--rule` and optional `--at`. The report cannot choose the predicate for you.
+
+Exit 0 confirms consistency, 1 indicates a contradiction, 2 signals invalid input and 3 means the verifier ran out of budget. An honest reducer cutoff can be consistent without any verified minimum. See [example failures, budgets and exit codes](docs/verification.md). This check cannot establish that external actions happened.
 
 ## What is measured?
 
