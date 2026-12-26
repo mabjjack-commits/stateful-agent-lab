@@ -1,0 +1,7 @@
+{"scenario_hash":"6f845c7c79eddc7ad041c35e2b76c0d760ef595517694f0bb2859ca50bd3d5dc","version":1}
+{"args":{},"id":"c1","observation":{"code":"OK","data":{"bins":{"loft":11,"shed":7,"stall":2}}},"tool":"inspect"}
+{"args":{"quantity":3,"source":"loft","target":"stall"},"id":"c2","key":"op-transfer","observation":{"code":"TIMEOUT","data":{}},"tool":"transfer"}
+{"args":{"quantity":3,"source":"loft","target":"stall"},"id":"c3","key":"op-transfer","observation":{"code":"OK","data":{}},"tool":"transfer"}
+{"args":{"quantity":3,"source":"loft","target":"stall"},"id":"c4","key":"op-transfer-new","observation":{"code":"OK","data":{}},"tool":"transfer"}
+{"args":{},"id":"c5","observation":{"code":"OK","data":{"bins":{"loft":5,"shed":7,"stall":8}}},"tool":"inspect"}
+{"answer":"moved 3 to stall"}

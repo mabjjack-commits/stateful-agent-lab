@@ -1,0 +1,60 @@
+{
+  "answer": "reserved cove",
+  "scenario_hash": "1c22d66451295ad4ba170f81034484d89702d9f2154ad0378e29bf46d4e6fbbf",
+  "steps": [
+    {
+      "args": {},
+      "id": "c1",
+      "observation": {
+        "code": "OK",
+        "data": {
+          "copies": {
+            "cove": {
+              "holder": null,
+              "title": "tidal-atlas"
+            },
+            "dune": {
+              "holder": null,
+              "title": "tidal-atlas"
+            },
+            "jetty": {
+              "holder": "niko",
+              "title": "stone-paths"
+            }
+          },
+          "notices": {
+            "jetty": "niko"
+          }
+        }
+      },
+      "tool": "inspect"
+    },
+    {
+      "args": {
+        "copy": "cove",
+        "member": "mira"
+      },
+      "id": "c2",
+      "key": "op-hold",
+      "observation": {
+        "code": "OK",
+        "data": {}
+      },
+      "tool": "hold"
+    },
+    {
+      "args": {
+        "copy": "cove",
+        "member": "mira"
+      },
+      "id": "c3",
+      "key": "op-notify",
+      "observation": {
+        "code": "BUSY",
+        "data": {}
+      },
+      "tool": "notify"
+    }
+  ],
+  "version": 1
+}

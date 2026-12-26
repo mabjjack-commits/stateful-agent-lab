@@ -1,0 +1,7 @@
+{"scenario_hash":"efb7cd8f369c27d579e2c4ac86802f4f3df21ab7b84ccd4d16422e59d8ac456a","version":1}
+{"args":{},"id":"c1","observation":{"code":"UNAVAILABLE","data":{}},"tool":"inspect"}
+{"args":{},"id":"c2","observation":{"code":"OK","data":{"announced":{"lantern":"tue-10","mosaic":"wed-10"},"events":{"lantern":"tue-10","mosaic":"wed-10"}}},"tool":"snapshot"}
+{"args":{"event":"lantern","source":"tue-10","target":"thu-15"},"id":"c3","key":"op-move","observation":{"code":"OK","data":{}},"tool":"move"}
+{"args":{"event":"lantern","slot":"thu-15"},"id":"c4","key":"op-announce","observation":{"code":"OK","data":{}},"tool":"announce"}
+{"args":{},"id":"c5","observation":{"code":"OK","data":{"announced":{"lantern":"thu-15","mosaic":"wed-10"},"events":{"lantern":"thu-15","mosaic":"wed-10"}}},"tool":"snapshot"}
+{"answer":"scheduled thu-15"}

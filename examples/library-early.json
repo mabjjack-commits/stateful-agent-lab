@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "scenario_hash": "1c22d66451295ad4ba170f81034484d89702d9f2154ad0378e29bf46d4e6fbbf",
+  "steps": [
+    {"id": "r1", "tool": "inspect", "args": {}},
+    {"id": "a1", "tool": "notify", "key": "note", "args": {"copy": "cove", "member": "mira"}},
+    {"id": "a2", "tool": "hold", "key": "reserve", "args": {"copy": "cove", "member": "mira"}},
+    {"id": "a3", "tool": "notify", "key": "note", "args": {"copy": "cove", "member": "mira"}},
+    {"id": "a4", "tool": "notify", "key": "note", "args": {"copy": "cove", "member": "mira"}},
+    {"id": "r2", "tool": "snapshot", "args": {}}
+  ],
+  "answer": "reserved cove"
+}
