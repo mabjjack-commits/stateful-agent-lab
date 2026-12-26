@@ -1,0 +1,115 @@
+"""Command-line entry point. All output goes to stdout or stderr."""
+
+import argparse
+import json
+import sys
+from pathlib import Path
+
+from .engine import validate_case
+from .players import POLICIES, play
+from .wire import Invalid, canonical, digest, read
+
+
+def summary(rows):
+    from .evaluation import METRICS
+    print("Scenario        Policy       Answer State Rules Task  Calls Writes Hits  Issues")
+    for row in rows:
+        marks = ["yes" if row[m] else "no" for m in METRICS]
+        rules = ", ".join(dict.fromkeys(p["rule"] for p in row["violations"]))
+        print(f"{row['scenario']:<15} {row.get('policy', 'trace'):<12} "
+              f"{marks[0]:<6} {marks[1]:<5} {marks[2]:<5} {marks[3]:<5} "
+              f"{row['calls']:>5} {row['commits']:>6} {row['cache_hits']:>4}  {rules}".rstrip())
+
+
+def display(report, as_json):
+    if as_json:
+        print(json.dumps(report, sort_keys=True, indent=2))
+    elif "sweep" in report:
+        from .evaluation import METRICS
+        print("Scenario        Policy       Runs Answer State Rules Task  First failing schedule")
+        for row in report["sweep"]:
+            witness = row["first_failure"]
+            cause = "-"
+            if witness:
+                case = witness["scenario"]
+                cause = canonical({k: case[k] for k in ("unavailable", "faults")})
+            counts = " ".join(f"{row['totals'][k]:>5}" for k in METRICS)
+            print(f"{row['scenario']:<15} {row['policy']:<12} {row['schedules']:>4} "
+                  f"{counts}  {cause}")
+        print(f"{report['episodes']} synthetic episodes")
+    elif "rows" in report:
+        summary(report["rows"])
+        print(f"\n{report['episodes']} synthetic episodes")
+        print("  ".join(f"{k}={v}" for k, v in report["totals"].items()))
+    else:
+        summary([report])
+        for event in report["events"]:
+            effect = "commit" if event["changed"] else "cache" if event["cached"] else "-"
+            print(f"  {event['id']:<6} {event['tool']:<10} {event['code']:<14} {effect:<7} "
+                  f"{event['before'][:10]} -> {event['after'][:10]}")
+        print(f"Observations verified: {report['checked_observations']}/{report['calls']}")
+        print("Final:   ", canonical(report["final_state"]))
+        print("Expected:", canonical(report["expected_state"]))
+
+
+def parser():
+    cli = argparse.ArgumentParser(prog="python3 -m stateful_agent_lab", allow_abbrev=False)
+    sub = cli.add_subparsers(dest="command", required=True)
+    for command, description in (
+        ("fingerprint", "validate a scenario and print its SHA-256"),
+        ("play", "run a scripted policy without loading labels"),
+        ("score", "replay a JSON or .jsonl trace against an oracle"),
+        ("sweep", "enumerate bounded tool outage and fault schedules"),
+        ("compare", "run all bundled scenarios and policies"),
+    ):
+        child = sub.add_parser(command, help=description, allow_abbrev=False)
+        if command not in ("compare", "sweep"):
+            child.add_argument("scenario")
+        if command == "play":
+            child.add_argument("--policy", choices=POLICIES, default="careful")
+            child.add_argument("--jsonl", action="store_true")
+        if command == "score":
+            child.add_argument("oracle")
+            child.add_argument("trace")
+            child.add_argument("--require-success", action="store_true",
+                               help="exit 1 on a valid but unsuccessful episode")
+        if command in ("score", "compare", "sweep"):
+            child.add_argument("--json", action="store_true")
+    return cli
+
+
+def main():
+    args = parser().parse_args()
+    try:
+        if args.command in ("compare", "sweep"):
+            from .experiment import compare, sweep
+            display(compare() if args.command == "compare" else sweep(), args.json)
+            return 0
+        case = read(args.scenario)
+        validate_case(case)
+        if args.command == "fingerprint":
+            print(digest(case))
+        elif args.command == "play":
+            trace = play(case, args.policy)
+            if args.jsonl:
+                print(canonical({"version": 1, "scenario_hash": trace["scenario_hash"]}))
+                for step in trace["steps"]:
+                    print(canonical(step))
+                print(canonical({"answer": trace["answer"]}))
+            else:
+                print(json.dumps(trace, indent=2, sort_keys=True, ensure_ascii=False))
+        else:
+            from .evaluation import score
+            trace = read(args.trace, lines=Path(args.trace).suffix.lower() == ".jsonl")
+            result = score(case, read(args.oracle), trace)
+            display(result, args.json)
+            if args.require_success and not result["task_success"]:
+                return 1
+    except Invalid as exc:
+        print(canonical({"error": exc.code, "detail": exc.detail}), file=sys.stderr)
+        return 2
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
