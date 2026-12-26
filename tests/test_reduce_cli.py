@@ -1,6 +1,7 @@
 """Use only the public CLI and files created in a fresh temporary directory."""
 
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -19,10 +20,12 @@ class TestReduceCLI(unittest.TestCase):
         self.addCleanup(work.cleanup)
         self.folder = Path(work.name)
 
-    def cli(self, *args, status=0):
+    def cli(self, *args, status=0, encoding=None):
         proc = subprocess.run(
             [sys.executable, "-S", "-B", "-m", "stateful_agent_lab", *map(str, args)],
             cwd=ROOT, text=True, capture_output=True, timeout=15, check=False,
+            encoding=encoding,
+            env=dict(os.environ, PYTHONIOENCODING=encoding) if encoding else None,
         )
         self.assertEqual(proc.returncode, status, proc.stderr)
         if status == 2:
@@ -48,6 +51,23 @@ class TestReduceCLI(unittest.TestCase):
         self.assertEqual(result["checked_observations"], 2)
         self.assertNotIn(str(self.folder), raw)
         self.assertEqual(raw, self.cli(*arguments, "--output", self.folder / "again", "--json"))
+
+    def test_unicode_output_directory_with_redirected_stdout(self):
+        bundles = []
+        for encoding in ("cp1252", "utf-8"):
+            dest = self.folder / f"{encoding} 风筝 🪁"
+            args = ("reduce", *STOCK, SOURCE, "--output", dest)
+            text = self.cli(*args, encoding=encoding)
+            path = str(dest) if encoding == "utf-8" else json.dumps(str(dest))
+            self.assertEqual(text.splitlines()[-1], "Saved trace.json and report.json in " + path)
+            files = (dest / "trace.json", dest / "report.json")
+            bundles.append(tuple(p.read_bytes() for p in files))
+            result = self.cli("verify-reduction", *STOCK, SOURCE, *files, "--json",
+                              encoding=encoding)
+            self.assertEqual(json.loads(result)["status"], "consistent")
+            self.assertEqual(self.cli(*args, encoding=encoding, status=2), "E_OUTPUT")
+            self.assertEqual(tuple(p.read_bytes() for p in files), bundles[-1])
+        self.assertEqual(bundles[0], bundles[1])
 
     def test_budget_message_and_partial_candidate(self):
         dest = self.folder / "cutoff"

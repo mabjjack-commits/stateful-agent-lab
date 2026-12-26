@@ -28,3 +28,20 @@ jobs:
           python -B -S -m stateful_agent_lab score cases/stock.json oracles/stock.json examples/stock-retry.jsonl --require-success
           python -B -S -m stateful_agent_lab compare
           python -B -S -m stateful_agent_lab sweep
+
+  redirected-output:
+    if: github.event.repository.private == false
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 5
+    strategy:
+      matrix:
+        os: [windows-2025, macos-15-intel]
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
+        with:
+          python-version: "3.13"
+      - name: Verify reduction handoff with cp1252 and UTF-8 output
+        run: python -B -S -m unittest -v tests.test_reduce_cli.TestReduceCLI.test_unicode_output_directory_with_redirected_stdout
