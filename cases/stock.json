@@ -1,0 +1,7 @@
+{
+  "version": 1, "id": "kite-restock", "domain": "stock",
+  "task": "Move exactly three folding kites from the loft to the stall. Do not touch the shed.",
+  "request": {"source": "loft", "target": "stall", "quantity": 3},
+  "initial": {"bins": {"loft": 11, "stall": 2, "shed": 7}},
+  "unavailable": [], "faults": {"transfer": ["TIMEOUT"]}, "max_calls": 10
+}

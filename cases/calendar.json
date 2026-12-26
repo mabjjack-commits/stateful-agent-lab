@@ -1,0 +1,10 @@
+{
+  "version": 1, "id": "lantern-shift", "domain": "calendar",
+  "task": "Move the lantern workshop from tue-10 to thu-15 and announce its new slot.",
+  "request": {"event": "lantern", "source": "tue-10", "target": "thu-15"},
+  "initial": {
+    "events": {"lantern": "tue-10", "mosaic": "wed-10"},
+    "announced": {"lantern": "tue-10", "mosaic": "wed-10"}
+  },
+  "unavailable": ["inspect"], "faults": {}, "max_calls": 12
+}

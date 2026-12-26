@@ -1,0 +1,14 @@
+{
+  "version": 1, "id": "harbor-hold", "domain": "library",
+  "task": "Reserve copy cove for mira and send a pickup notice. Leave every other hold intact.",
+  "request": {"copy": "cove", "member": "mira"},
+  "initial": {
+    "copies": {
+      "cove": {"title": "tidal-atlas", "holder": null},
+      "dune": {"title": "tidal-atlas", "holder": null},
+      "jetty": {"title": "stone-paths", "holder": "niko"}
+    },
+    "notices": {"jetty": "niko"}
+  },
+  "unavailable": [], "faults": {"notify": ["BUSY"]}, "max_calls": 12
+}
