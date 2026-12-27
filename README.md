@@ -10,23 +10,47 @@ A small offline experiment for multi-step tool use. Replay an explicit trace aga
 | --- | ---: | ---: | ---: | --- | --- |
 | [Claim only](examples/stock-claim.json) | 11 | 2 | 7 | yes | no |
 | [Retry with the same key](examples/stock-retry.jsonl) | 8 | 5 | 7 | yes | yes |
-| [Issue a second transfer](examples/stock-double.jsonl) | 5 | 8 | 7 | yes | no |
+| [Retry with the same key, then submit again with a new key](examples/stock-double.jsonl) | 5 | 8 | 7 | yes | no |
 
 ## Try it
 
-Use each option at most once per command, including switches such as `--json` and `--require-success`. Use full names. Both `--budget 4` and `--budget=4` are valid individually. Combining them, repeating even the same value, or abbreviating an option causes a usage error (exit 2) before input files are read or output is created. No current option accumulates values.
+Run from source with no installation, account or model. Fetch the repository once with Git, then work offline from its root. For the two score commands on Windows, replace `python3` with `py -3`.
 
-Run from the project root. No installation, model, account, API key or GPU is needed.
+```sh
+git clone https://github.com/mabjjack-commits/stateful-agent-lab.git
+cd stateful-agent-lab
+```
+
+**Reproduce the duplicate transfer.** Run this command separately in an interactive shell. Expect exit **1**.
+
+```sh
+python3 -m stateful_agent_lab score cases/stock.json oracles/stock.json examples/stock-double.jsonl --require-success
+```
+
+Read the `kite-restock` row. The answer matches, but `Writes` is 2 and `State`, `Rules` and `Task` are all `no`. Call `c2` committed despite the timeout. The same-key retry at `c3` returned a cached success. Submitting again with a new key at `c4` left 8 kites at the stall instead of 5.
+
+**Keep the original key and stop writing after success.** Replay the single-transfer trace against the same scenario and oracle.
+
+```sh
+python3 -m stateful_agent_lab score cases/stock.json oracles/stock.json examples/stock-retry.jsonl --require-success
+```
+
+Now `Writes` is 1, `Hits` is 1, all four checks say `yes` and the exit code is **0**. Each replay starts fresh. Without `--require-success`, a completed evaluation exits 0 even on a failed task. These traces establish behavior in the simulator only.
+
+### More commands
+
+Use each option at most once per command, including switches such as `--json` and `--require-success`. Use full names. Both `--budget 4` and `--budget=4` are valid individually. Combining them, repeating even the same value, or abbreviating an option causes a usage error (exit 2) before input files are read or output is created. No current option accumulates values.
 
 ```sh
 python3 -m stateful_agent_lab compare
-python3 -m stateful_agent_lab score cases/stock.json oracles/stock.json examples/stock-double.jsonl
 python3 -m stateful_agent_lab score cases/library.json oracles/library.json examples/library-early.json --json
 python3 -m stateful_agent_lab sweep
 python3 -B -S -m unittest discover -v
 ```
 
-To generate and replay a new trace in a temporary directory on macOS or Linux,
+[CI](.github/workflows/ci.yml) runs the full suite and replay on Ubuntu. Windows Server 2025 and macOS 15 Intel run only the Unicode path regression with redirected output.
+
+Generate and replay a new trace in a temporary directory on macOS or Linux.
 
 ```sh
 work=$(mktemp -d)
@@ -34,7 +58,7 @@ python3 -m stateful_agent_lab play cases/calendar.json --policy careful --jsonl 
 python3 -m stateful_agent_lab score cases/calendar.json oracles/calendar.json "$work/run.jsonl" --require-success
 ```
 
-`play` emits JSON by default. `score` detects JSON Lines by the `.jsonl` extension. Use `--json` with `score`, `compare` or `sweep` for machine-readable reports. A valid evaluation exits 0 even when the task fails. Add `--require-success` to `score` for exit 1 on failure. Invalid input exits 2.
+`play` emits JSON by default. `score` detects JSON Lines by the `.jsonl` extension. Use `--json` with `score`, `compare` or `sweep` for machine-readable reports. Invalid input exits 2.
 
 ## Shrink a failing trace
 
@@ -97,3 +121,5 @@ Copy a scenario, edit its public request and initial state, and run `python3 -m 
 Execution uses a closed tool registry and in-memory data. It never invokes a program supplied by a trace. The policy receives its domain, request and synchronous observations. The evaluator independently validates the expected state and recomputes all effects. Labels are distributed openly for reproducibility. This interface separation provides no sandbox against code that can read the repository.
 
 **Evidence boundary.** Replay checks what a submitted action sequence does in this simulator. An external self-report, even with matching observations and hashes, cannot establish that any external action occurred or that a particular agent produced the trace. There are no live integrations, clocks, concurrent writers or real transactions.
+
+Keep the copyright and permission notice from the [MIT license](LICENSE) when redistributing the code.
